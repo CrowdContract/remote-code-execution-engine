@@ -1,0 +1,26 @@
+version: "3.9"
+
+services:
+  rcee:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV:           production
+      PORT:               3000
+      EXEC_TIMEOUT_MS:    10000
+      EXEC_MEMORY_LIMIT:  128m
+      EXEC_CPU_LIMIT:     "0.5"
+      QUEUE_CONCURRENCY:  4
+      RATE_MAX:           30
+      RATE_WINDOW_MS:     60000
+      LOG_LEVEL:          info
+    volumes:
+      # Mount Docker socket so the engine can spawn sibling containers
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

@@ -1,0 +1,92 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rcee
+  labels:
+    app: rcee
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: rcee
+  template:
+    metadata:
+      labels:
+        app: rcee
+    spec:
+      containers:
+        - name: rcee
+          image: rcee:latest
+          ports:
+            - containerPort: 3000
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: PORT
+              value: "3000"
+            - name: EXEC_TIMEOUT_MS
+              value: "10000"
+            - name: EXEC_MEMORY_LIMIT
+              value: "128m"
+            - name: EXEC_CPU_LIMIT
+              value: "0.5"
+            - name: QUEUE_CONCURRENCY
+              value: "4"
+            - name: LOG_LEVEL
+              value: info
+            - name: API_KEYS
+              valueFrom:
+                secretKeyRef:
+                  name: rcee-secrets
+                  key: api-keys
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "1000m"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          volumeMounts:
+            - name: docker-sock
+              mountPath: /var/run/docker.sock
+            - name: job-data
+              mountPath: /app/data
+      volumes:
+        - name: docker-sock
+          hostPath:
+            path: /var/run/docker.sock
+        - name: job-data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rcee-service
+spec:
+  selector:
+    app: rcee
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 3000
+  type: LoadBalancer
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: rcee-secrets
+type: Opaque
+stringData:
+  api-keys: "change-me-key-1,change-me-key-2"
